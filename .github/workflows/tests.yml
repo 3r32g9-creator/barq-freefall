@@ -1,0 +1,38 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install light deps (no speech model in CI)
+        run: pip install numpy Pillow mss pywinauto
+      - name: Run all tests (virtual-Windows e2e + unit)
+        shell: pwsh
+        run: |
+          $env:FREEFALL_MOCK = "1"
+          foreach ($t in Get-ChildItem tests/test_*.py) {
+            Write-Host "== $t"
+            python $t.FullName
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+      - name: CLI smoke (mock)
+        run: python app.py --mock --text "open notepad then type hello"
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy Pillow
+      - name: Run all tests
+        run: |
+          export FREEFALL_MOCK=1
+          for t in tests/test_*.py; do echo "== $t"; python "$t" || exit 1; done
